@@ -28,7 +28,7 @@ class CatalogTools extends HandlerSupport
         $query = $this->stores->constrain(ShopProduct::query()->with('descriptions'), $storeId);
 
         $keyword = trim((string) ($args['keyword'] ?? ''));
-        if ($keyword !== '') {
+        if ($keyword !== '' && !$this->searchThroughIndex($query, $keyword)) {
             $like = $this->like($keyword);
             $query->where(function ($q) use ($like) {
                 $q->where('sku', 'like', $like)
@@ -50,6 +50,33 @@ class CatalogTools extends HandlerSupport
             ->paginate($this->perPage($args), ['*'], 'page', $this->page($args));
 
         return $this->paged($page, fn (ShopProduct $p) => $this->summary($p));
+    }
+
+    /**
+     * Narrow the query through the shop's product search index (every language) — the same matching as the admin
+     * product list. False when the shop has no search service (older gp247/shop) or no index built yet: the caller
+     * keeps its LIKE search.
+     *
+     * @param \Illuminate\Database\Eloquent\Builder $query
+     * @param string $keyword
+     * @return bool Whether the index answered.
+     *
+     * @aidlc-unit plugin-mcp-server
+     * @aidlc-story US-plugin-mcp-server-catalog-read
+     */
+    private function searchThroughIndex($query, string $keyword): bool
+    {
+        if (!class_exists(\GP247\Shop\Search\ProductSearch::class)) {
+            return false;
+        }
+        $search = app(\GP247\Shop\Search\ProductSearch::class);
+        $result = $search->search(\GP247\Shop\Search\ProductSearchQuery::make($keyword, null, null, \GP247\Shop\Search\ProductSearchQuery::CONTEXT_MCP));
+        if ($result->mode === \GP247\Shop\Search\ProductSearchResult::MODE_LIKE) {
+            return false;
+        }
+        $search->constrain($query, $result, $query->getModel()->getQualifiedKeyName());
+
+        return true;
     }
 
     /**

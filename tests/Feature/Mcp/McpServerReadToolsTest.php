@@ -56,6 +56,21 @@ class McpServerReadToolsTest extends TestCase
         $this->assertEquals(7, $row['stock']);
     }
 
+    public function test_search_products_goes_through_the_shop_search_index(): void
+    {
+        $code = 'm' . strtolower(Str::random(8));
+        $product = $this->makeMcpProduct();
+        $this->describe($product, "ZZ Ấm đun {$code}");
+        \GP247\Shop\Search\ProductSearch::touch([$product->id]);
+        \GP247\Shop\Search\IndexState::set(\GP247\Shop\Search\IndexState::READY);
+        \GP247\Shop\Search\ProductSearch::flush();
+
+        $data = $this->structured($this->callTool($this->token, 'search_products', ['keyword' => "am dun {$code}"]));
+
+        $this->assertSame(1, $data['total']);
+        $this->assertSame($product->sku, $data['items'][0]['sku']);
+    }
+
     public function test_search_products_caps_the_page_size(): void
     {
         $data = $this->structured($this->callTool($this->token, 'search_products', ['per_page' => 500]));
