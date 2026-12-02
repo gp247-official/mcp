@@ -58,6 +58,10 @@ class McpServerReadToolsTest extends TestCase
 
     public function test_search_products_goes_through_the_shop_search_index(): void
     {
+        // A gp247/shop without the product keyword index keeps the name / SKU match (test above).
+        if (!class_exists(\GP247\Shop\Search\ProductSearch::class)) {
+            $this->markTestSkipped('The installed gp247/shop has no product keyword index.');
+        }
         $code = 'm' . strtolower(Str::random(8));
         $product = $this->makeMcpProduct();
         $this->describe($product, "ZZ Ấm đun {$code}");
